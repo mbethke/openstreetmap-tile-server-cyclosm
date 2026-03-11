@@ -67,13 +67,12 @@ docker run \
 
 ### Using an alternate style
 
-By default the container will use openstreetmap-carto if it is not specified. However, you can modify the style at run-time. Be aware you need the style mounted at `run` AND `import` as the Lua script needs to be run:
+By default the container will use openstreetmap-carto if it is not specified. However, you can modify the style at run-time.
 
 ```
 docker run \
     -e DOWNLOAD_PBF=https://download.geofabrik.de/europe/luxembourg-latest.osm.pbf \
     -e DOWNLOAD_POLY=https://download.geofabrik.de/europe/luxembourg.poly \
-    -e NAME_LUA=sample.lua \
     -e NAME_STYLE=test.style \
     -e NAME_MML=project.mml \
     -e NAME_SQL=test.sql \

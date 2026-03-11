@@ -4,8 +4,8 @@ set -euo pipefail
 
 function createPostgresConfig() {
   cp /etc/postgresql/$PG_VERSION/main/postgresql.custom.conf.tmpl /etc/postgresql/$PG_VERSION/main/conf.d/postgresql.custom.conf
-  sudo -u postgres echo "autovacuum = $AUTOVACUUM" >> /etc/postgresql/$PG_VERSION/main/conf.d/postgresql.custom.conf
-  cat /etc/postgresql/$PG_VERSION/main/conf.d/postgresql.custom.conf
+  echo >>"/etc/postgresql/$PG_VERSION/main/conf.d/postgresql.custom.conf" "autovacuum = $AUTOVACUUM"
+  chown postgres: "/etc/postgresql/$PG_VERSION/main/conf.d/postgresql.custom.conf"
 }
 
 function setPostgresPassword() {
@@ -20,7 +20,6 @@ if [ "$#" -ne 1 ]; then
     echo "environment variables:"
     echo "    THREADS: defines number of threads used for importing / tile rendering"
     echo "    UPDATES: consecutive updates (enabled/disabled)"
-    echo "    NAME_LUA: name of .lua script to run as part of the style"
     echo "    NAME_STYLE: name of the .style to use"
     echo "    NAME_MML: name of the .mml file to render to mapnik.xml"
     echo "    NAME_SQL: name of the .sql file to use"
@@ -52,12 +51,12 @@ if [ "$1" == "import" ]; then
     # Initialize PostgreSQL
     createPostgresConfig
     service postgresql start
-    sudo -u postgres createuser renderer
-    sudo -u postgres createdb -E UTF8 -O renderer gis
-    sudo -u postgres psql -d gis -c "CREATE EXTENSION postgis;"
-    sudo -u postgres psql -d gis -c "CREATE EXTENSION hstore;"
-    sudo -u postgres psql -d gis -c "ALTER TABLE geometry_columns OWNER TO renderer;"
-    sudo -u postgres psql -d gis -c "ALTER TABLE spatial_ref_sys OWNER TO renderer;"
+    sudo -u postgres createuser renderer || :
+    sudo -u postgres createdb -E UTF8 -O renderer gis || :
+    sudo -u postgres psql -d gis -c "CREATE EXTENSION postgis;" || :
+    sudo -u postgres psql -d gis -c "CREATE EXTENSION hstore;" || :
+    sudo -u postgres psql -d gis -c "ALTER TABLE geometry_columns OWNER TO renderer;" || :
+    sudo -u postgres psql -d gis -c "ALTER TABLE spatial_ref_sys OWNER TO renderer;" || :
     setPostgresPassword
 
     # Download Luxembourg as sample if no data is provided
@@ -81,7 +80,7 @@ if [ "$1" == "import" ]; then
         REPLICATION_TIMESTAMP=`osmium fileinfo -g header.option.osmosis_replication_timestamp /data/region.osm.pbf`
 
         # initial setup of osmosis workspace (for consecutive updates)
-        sudo -E -u renderer openstreetmap-tiles-update-expire.sh $REPLICATION_TIMESTAMP
+        sudo -E -u renderer /usr/bin/openstreetmap-tiles-update-expire.sh $REPLICATION_TIMESTAMP
     fi
 
     # copy polygon file if available
@@ -97,9 +96,8 @@ if [ "$1" == "import" ]; then
 
     # Import data
     sudo -u renderer osm2pgsql -d gis --create --slim -G --hstore  \
-      --tag-transform-script /data/style/${NAME_LUA:-openstreetmap-carto.lua}  \
-      --number-processes ${THREADS:-4}  \
-      -S /data/style/${NAME_STYLE:-openstreetmap-carto.style}  \
+      --number-processes "${THREADS:-4}"  \
+      -S "/data/style/${NAME_STYLE:-openstreetmap-carto.style}"  \
       /data/region.osm.pbf  \
       ${OSM2PGSQL_EXTRA_ARGS:-}  \
     ;
@@ -111,8 +109,8 @@ if [ "$1" == "import" ]; then
     fi
 
     # Create indexes
-    if [ -f /data/style/${NAME_SQL:-indexes.sql} ]; then
-        sudo -u postgres psql -d gis -f /data/style/${NAME_SQL:-indexes.sql}
+    if [ -f "/data/style/${NAME_SQL:-indexes.sql}" ]; then
+        sudo -u postgres psql -d gis -f "/data/style/${NAME_SQL:-indexes.sql}"
     fi
 
     #Import external data

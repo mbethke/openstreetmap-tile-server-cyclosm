@@ -1,14 +1,24 @@
-version: '3'
-
 services:
-  map:
-    image: mhajder/openstreetmap-tile-server-cyclosm
-    volumes:
-      - osm-data:/data/database/
+  cyclosm:
+    image: docker.towiski.de/openstreetmap-tile-server-cyclosm:latest
+    container_name: cyclosm
+    restart: always
     ports:
-      - "8080:80"
+      - 8080:8080
+    environment:
+      OSM2PGSQL_EXTRA_ARGS: "-C 4096"
+      THREADS: 6
+      DOWNLOAD_PBF: https://download.geofabrik.de/africa/tanzania-latest.osm.pbf
+      DOWNLOAD_POLY: https://download.geofabrik.de/africa/tanzania.poly
+      UPDATES: enabled
+      REPLICATION_URL: https://planet.openstreetmap.org/replication/minute/
+      MAX_INTERVAL_SECONDS: 60
+      EXPIRY_MINZOOM: 13
+      EXPIRY_TOUCHFROM: 13
+      EXPIRY_DELETEFROM: 19
+      EXPIRY_MAXZOOM: 20
+    volumes:
+      - ./nvme/cyclosm:/data/database/
+      - ./cyclosm/style:/data/style/
+      - ./cyclosm/tiles:/data/tiles/
     command: "run"
-
-volumes:
-  osm-data:
-    external: true

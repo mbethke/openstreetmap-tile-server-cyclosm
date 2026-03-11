@@ -1,7 +1,7 @@
 FROM ubuntu:22.04 AS compiler-common
 ENV DEBIAN_FRONTEND=noninteractive
-ENV LANG C.UTF-8
-ENV LC_ALL C.UTF-8
+ENV LANG=C.UTF-8
+ENV LC_ALL=C.UTF-8
 
 RUN apt-get update \
 && apt-get install -y --no-install-recommends \
@@ -46,7 +46,7 @@ ENV AUTOVACUUM=on
 ENV UPDATES=disabled
 ENV REPLICATION_URL=https://planet.openstreetmap.org/replication/hour/
 ENV MAX_INTERVAL_SECONDS=3600
-ENV PG_VERSION 15
+ENV PG_VERSION=15
 
 RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
 
@@ -87,16 +87,6 @@ RUN apt-get update \
 && apt-get autoremove --yes \
 && rm -rf /var/lib/{apt,dpkg,cache,log}/
 
-# Set up PostGIS
-RUN wget https://download.osgeo.org/postgis/source/postgis-3.1.1.tar.gz -O postgis.tar.gz \
- && mkdir -p postgis_src \
- && tar -xvzf postgis.tar.gz --strip 1 -C postgis_src \
- && rm postgis.tar.gz \
- && cd postgis_src \
- && ./configure && make && make install \
- && cd .. && rm -rf postgis_src
-
-# Set up renderer user
 RUN adduser --disabled-password --gecos "" renderer
 
 # Get Noto Emoji Regular font, despite it being deprecated by Google
@@ -110,6 +100,7 @@ RUN pip3 install \
  requests \
  osmium \
  pyyaml
+
 # Configure Noto Emoji font
 RUN mkdir -p /home/renderer/src \
 && cd /home/renderer/src \
@@ -145,10 +136,10 @@ RUN mkdir -p /home/renderer/src \
 RUN npm install -g carto@1.2.0
 
 # Configure renderd
-RUN sed -i 's/renderaccount/renderer/g' /usr/local/etc/renderd.conf \
- && sed -i 's/\/truetype//g' /usr/local/etc/renderd.conf \
- && sed -i 's/hot/tile/g' /usr/local/etc/renderd.conf \
- && sed -i 's/openstreetmap-carto/cyclosm-cartocss-style/g' /usr/local/etc/renderd.conf
+RUN sed -i 's/renderaccount/renderer/g' /etc/renderd.conf \
+ && sed -i 's/\/truetype//g' /etc/renderd.conf \
+ && sed -i 's/hot/tile/g' /etc/renderd.conf \
+ && sed -i 's/openstreetmap-carto/cyclosm-cartocss-style/g' /etc/renderd.conf
 
 # Configure Apache
 RUN echo "LoadModule tile_module /usr/lib/apache2/modules/mod_tile.so" >> /etc/apache2/conf-available/mod_tile.conf \
@@ -172,7 +163,7 @@ RUN wget -O /var/www/html/favicon.ico https://www.openstreetmap.org/favicon.ico
 
 # Copy update scripts
 COPY openstreetmap-tiles-update-expire.sh /usr/bin/
-RUN chmod +x /usr/bin/openstreetmap-tiles-update-expire.sh \
+RUN chmod a+rx /usr/bin/openstreetmap-tiles-update-expire.sh \
 && mkdir /var/log/tiles \
 && chmod a+rw /var/log/tiles \
 && ln -s /home/renderer/src/mod_tile/osmosis-db_replag /usr/bin/osmosis-db_replag \
@@ -203,7 +194,7 @@ RUN mkdir -p /run/renderd/ \
 
 RUN echo '[default] \n\
 URI=/tile/ \n\
-TILEDIR=/var/cache/renderd/tiles \n\
+TILEDIR=/data/tiles \n\
 XML=/home/renderer/src/openstreetmap-carto/mapnik.xml \n\
 HOST=localhost \n\
 TILESIZE=256 \n\
@@ -214,14 +205,6 @@ MAXZOOM=20' >> /etc/renderd.conf \
 COPY --from=compiler-helper-script /home/renderer/src/regional /home/renderer/src/regional
 
 COPY --from=compiler-stylesheet /root/openstreetmap-carto /home/renderer/src/openstreetmap-carto-backup
-# Install trim_osc.py helper script
-RUN mkdir -p /home/renderer/src \
- && cd /home/renderer/src \
- && git clone https://github.com/zverik/regional \
- && cd regional \
- && git checkout 889d630a1e1a1bacabdd1dad6e17b49e7d58cd4b \
- && rm -rf .git \
- && chmod u+x /home/renderer/src/regional/trim_osc.py
 
 # Start running
 COPY run.sh /
